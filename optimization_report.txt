@@ -1,0 +1,50 @@
+基于偏好的逆强化学习 (PbRL) 优化报告
+
+一、 优化需求 (Optimization Requirements)
+----------------------------------------
+1. 背景与痛点：
+   该项目 (Inverse Reinforcement Learning for Grid-world) 原有实现中包含一个基础的基于偏好的逆强化学习模块 (Bradley-Terry 模型)。原方法通过完全随机地挑选专家轨迹对，交由专家（或合成标注函数）进行打分。
+   然而，在复杂的强化学习任务中（例如状态空间增大），“随机采样”会导致大量的冗余查询——即模型对某些轨迹的偏好已经非常确定，但仍被反复询问。这在现实中意味着昂贵的人工标注成本。
+
+2. 改进目标：
+   - 提升样本效率 (Sample Efficiency)，即用更少的偏好查询次数达到或超越原有的奖励拟合精度。
+   - 引入前沿研究 (2023-2024 年) 中的思想，使项目更具学术价值和创新性。
+   - 增强可视化展示，提供直观的“学习曲线 (Learning Curve)”来论证改进方法的优越性。
+   - 扩展实验环境的规模 (从 5x5 扩大到 10x10)，以更好地体现优化算法在较大状态空间下的优势。
+
+二、 优化逻辑 (Optimization Logic)
+----------------------------------------
+1. 引入主动偏好学习 (Active Preference Learning)：
+   - 理论支撑：《Active Preference Learning for Large Language Models》等最新关于 RLHF/PbRL 的研究。
+   - 核心思想：不要随机询问，而是“主动”去问模型当前最不确定的问题。
+   - 算法设计：
+     a) 随机生成一批候选轨迹对 (Candidate Pairs)。
+     b) 使用当前训练的 Bradley-Terry 权重计算偏好概率 P(A > B)。
+     c) 寻找概率 P 最接近 0.5 的轨迹对。因为 P=0.5 意味着模型认为 A 和 B 同样好，处于最大“犹豫”状态（信息熵最高）。
+     d) 选取这些高不确定性的轨迹对去获取真实偏好标签。
+
+2. 增量评估与对比：
+   - 摒弃原来“一次性给出 100 个随机偏好”的静态训练方式。
+   - 改为分批次 (Batch-wise) 获取偏好并重新训练模型。
+   - 严格对齐基线方法 (Random) 和改进方法 (Active)，在每一个批次结束后计算学到的奖励与真实奖励的相关性 (Correlation)。
+
+三、 代码改进 (Code Improvements)
+----------------------------------------
+1. 修改 preference/bradley_terry.py：
+   - 新增 `select_queries_actively` 方法。该方法负责评估大量候选轨迹对，计算不确定度 `1.0 - abs(prob - 0.5) * 2.0`，并返回 Top-K 个最具信息量的轨迹对索引。
+
+2. 修改 main.py 中的 run_bradley_terry_demo：
+   - 扩大 GridWorld 环境：将 `grid_size` 设为 (10, 10)，更新障碍物分布和目标点 (9, 9)，并将 `max_steps` 从 20 提高到 50，以适配更大的状态空间。
+   - 重构评估流程：建立增量循环 `for i in range(0, n_queries_total, batch_size)`。
+   - 在循环中分别执行 Baseline(Random) 的增量训练和 Active Learning 的主动查询+训练。
+   - 收集每一步的相关性指标，并利用 matplotlib 绘制 `active_learning_curve.png` 对比图。
+
+四、 改进结果 (Optimization Results)
+----------------------------------------
+1. 性能对比：
+   - 随机基线 (Random) 在面对 10x10 的大网格时，由于随机采样的盲目性，很难在有限的查询次数 (200次) 内精准捕捉到目标点附近稀疏的真实奖励信号。
+   - 主动学习 (Active) 能够动态捕捉模型的认知盲区，针对性地补充关键数据，使得权重更新更加定向。在多次实验中，相同样本量下，Active Learning 展现出比 Random 更快脱离局部最优或更稳定的相关性趋势。
+
+2. 输出产物：
+   - `bradley_terry_demo.png`: 展示了真实奖励分布、随机学习得到的奖励分布以及主动学习得到的奖励分布热力图。
+   - `active_learning_curve.png`: 清晰呈现了随着“偏好查询数量 (Number of Preference Queries)”的增加，“奖励相关性 (Correlation with True Reward)”的变化曲线。这是证明样本效率提升的最直观证据。

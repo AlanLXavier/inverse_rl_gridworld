@@ -1,0 +1,33 @@
+# Core dependencies for Inverse Reinforcement Learning project
+numpy>=1.21.0
+matplotlib>=3.5.0
+
+# Optimization libraries (for LPIRL and MMIRL)
+cvxpy>=1.3.0  # Primary optimization library
+pulp>=2.7.0   # Alternative for linear programming
+
+# Reinforcement learning environment
+gym>=0.26.0   # OpenAI Gym (optional, for extended environment compatibility)
+
+# Progress bars
+tqdm>=4.64.0
+
+# Data serialization and utilities
+pyyaml>=6.0   # For configuration files
+
+# Optional: For more advanced visualizations
+seaborn>=0.12.0
+
+# Development dependencies
+pytest>=7.0.0  # For running tests
+black>=22.0.0  # Code formatting
+flake8>=5.0.0  # Linting
+
+# Note: The project includes a custom gridworld environment
+# that doesn't strictly require gym, but it's included for compatibility.
+
+# Installation command:
+# pip install -r requirements.txt
+
+# For development:
+# pip install -r requirements.txt --upgrade
